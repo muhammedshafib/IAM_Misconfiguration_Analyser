@@ -1,54 +1,8 @@
 # AWS IAM Misconfiguration Analyzer
 
-An automated security assessment tool that identifies common AWS Identity and Access Management (IAM) misconfigurations through a web-based dashboard, and chains those misconfigurations into attacker-style privilege-escalation paths.
+An automated security assessment tool that identifies common AWS Identity and Access Management (IAM) misconfigurations through a web-based dashboard.
 
 The application connects to an AWS account using user-provided AWS credentials, collects IAM configuration information, analyzes potential security risks, displays findings, and generates downloadable security reports.
-
-## Attack Path Analysis (Red-Team View)
-
-On top of the flat list of misconfigurations, the analyzer builds an **attack graph** over the collected IAM data and searches it for chains that reach Administrator-equivalent access — the same question a red teamer or an attacker asks: *"starting from this low-privilege identity, what is the shortest route to full control of the account?"*
-
-Example of a path it can surface:
-
-```
-user/bob --[sts:AssumeRole]--> role/deployer
-role/deployer --[iam:PassRole + launch Lambda]--> role/lambda-exec-admin
-role/lambda-exec-admin --[already Allow:*/Resource:*]--> ADMIN
-```
-
-Each finding is also tagged with the corresponding **MITRE ATT&CK for Cloud** technique (e.g. `T1548.005` — Abuse Elevation Control Mechanism) so the report reads like a threat-informed assessment, not just a checklist.
-
-**This stays entirely read-only.** The path-finding step (`backend/app/analyzer/attack_path_analyzer.py`) makes no AWS calls at all — it is pure graph analysis over data the normal scan already collected. An optional second step (`backend/app/analyzer/exploit_validator.py`) can *confirm* a path is real using AWS's own `iam:SimulatePrincipalPolicy` API, which answers "would this be allowed?" without ever performing the action, assuming a role, or creating a credential. Nothing in this project executes an escalation, creates a backdoor, or modifies any AWS resource — it finds and proves the existence of a problem, it does not exploit it.
-
-New endpoints:
-
-| Method | Endpoint | What it returns |
-|---|---|---|
-| GET | `/api/scan/{scan_id}/attack-paths` | The attack paths computed at scan time (no new AWS calls) |
-| POST | `/api/scan/{scan_id}/attack-paths/validate` | Confirms each path with a live, non-destructive policy simulation (requires `iam:SimulatePrincipalPolicy` only) |
-
-A new **Attack Paths** tab in the dashboard visualizes these chains, and the downloadable HTML report includes an "Attack Path Analysis (Red-Team View)" section.
-
-## Accounts and Login Events
-
-The dashboard and every analysis API require sign-in.
-
-- **Sign up:** every person creates their own account from the login page. Nobody adds users for others, and there is no admin role.
-- **Login events:** sign-ups, logins, failed logins, logouts and lockouts are written to `logs/login_events.txt` (git-ignored). No page or API shows them.
-- **Privacy:** each account sees only its own scans, findings and reports.
-- **Protection:** passwords hashed with scrypt; signed tokens (HS256); logout revokes the session; 5 failed attempts lock a username for 15 minutes.
-- **Limit:** anyone with access to the project folder can read the log and database. Sign-up is open, so keep the app on localhost.
-
-| Method | Endpoint | Access |
-|---|---|---|
-| POST | `/api/auth/register` | Public |
-| POST | `/api/auth/login` | Public |
-| POST | `/api/auth/logout` | Signed in |
-| GET | `/api/auth/me` | Signed in |
-
-Optional environment variables (`backend/.env`): `IAM_JWT_SECRET` (signing key; auto-generated into `backend/data/.jwt_secret` if unset) and `IAM_TOKEN_TTL_SECONDS` (session length, default 28800 = 8 hours).
-
-Run the login tests with `cd backend && pytest tests/test_auth.py`.
 
 ## 1. Project Features
 
