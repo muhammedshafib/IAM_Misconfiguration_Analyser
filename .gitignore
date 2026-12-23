@@ -1,0 +1,18 @@
+.env
+*.env
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+dist/
+*.db
+*.sqlite
+*.sqlite3
+backend/.requirements-installed-hash
+
+# Server and login event logs
+logs/
+
+# Login database and signing key
+data/
